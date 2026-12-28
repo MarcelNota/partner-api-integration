@@ -1,11 +1,16 @@
 package com.marcelnota.mz.partner_api_integration.service;
 
 import com.marcelnota.mz.partner_api_integration.dto.external.PostResponse;
+import com.marcelnota.mz.partner_api_integration.exception.ExternalApiClientException;
+import com.marcelnota.mz.partner_api_integration.exception.ExternalApiServerException;
+import com.marcelnota.mz.partner_api_integration.exception.PostNotFoundException;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 
-import com.marcelnota.mz.partner_api_integration.exception.PostNotFoundException;
-import org.springframework.web.client.HttpClientErrorException;
+import com.marcelnota.mz.partner_api_integration.exception.ExternalApiConnectionException;
+import org.springframework.web.client.ResourceAccessException;
 
 /**
  * Serviço responsável por comunicar com a API externa
@@ -50,9 +55,35 @@ public class PostService {
 
         } catch (HttpClientErrorException.NotFound exception) {
 
-            // Converte o erro técnico do Spring numa excepção da nossa aplicação.
+            // Converte especificamente o erro HTTP 404.
             throw new PostNotFoundException(
                     "A publicação solicitada não foi encontrada na API externa."
+            );
+
+        } catch (HttpClientErrorException exception) {
+
+            // Converte os restantes erros 4xx.
+            throw new ExternalApiClientException(
+                    exception.getStatusCode().value(),
+                    "A API externa rejeitou o pedido.",
+                    exception
+            );
+
+        } catch (HttpServerErrorException exception) {
+
+            // Converte os erros 5xx.
+            throw new ExternalApiServerException(
+                    exception.getStatusCode().value(),
+                    "A API externa encontrou um problema ao processar o pedido.",
+                    exception
+            );
+
+        } catch (ResourceAccessException exception) {
+
+            // Converte falhas de comunicação.
+            throw new ExternalApiConnectionException(
+                    "Não foi possível estabelecer comunicação com a API externa.",
+                    exception
             );
         }
     }

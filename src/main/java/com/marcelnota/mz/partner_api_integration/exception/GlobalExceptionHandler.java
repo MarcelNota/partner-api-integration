@@ -9,8 +9,6 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 
 import java.time.Instant;
@@ -52,99 +50,95 @@ public class GlobalExceptionHandler {
 
 
     /**
-     * Trata erros HTTP 4xx recebidos da API externa.
+     * Trata erros 4xx representados pela excepção
+     * personalizada da nossa aplicação.
      *
-     * @param exception excepção lançada pelo RestClient.
+     * @param exception excepção lançada pelo PostService.
      * @param request pedido HTTP original recebido pela nossa API.
-     * @return resposta com o estado HTTP recebido e os detalhes do erro.
+     * @return resposta com o código HTTP original e os detalhes do erro.
      */
-
-
-    @ExceptionHandler(HttpClientErrorException.class)
+    @ExceptionHandler(ExternalApiClientException.class)
     public ResponseEntity<ErrorResponse> handleClientError(
-            HttpClientErrorException exception,
+            ExternalApiClientException exception,
             HttpServletRequest request) {
 
-        // Obtém a descrição correspondente ao código HTTP recebido.
-        HttpStatus status = HttpStatus.resolve(
-                exception.getStatusCode().value()
-        );
+        // Recupera o código HTTP original recebido da API externa.
+        int statusCode = exception.getStatusCode();
 
-        String error = status != null
-                ? status.getReasonPhrase()
+        // Converte o código num objecto que representa um estado HTTP.
+        HttpStatusCode status = HttpStatusCode.valueOf(statusCode);
+
+        // Obtém a descrição correspondente ao estado HTTP.
+        HttpStatus resolvedStatus = HttpStatus.resolve(statusCode);
+
+        String error = resolvedStatus != null
+                ? resolvedStatus.getReasonPhrase()
                 : "Client Error";
 
-
-
         return buildErrorResponse(
-                exception.getStatusCode(),
+                status,
                 error,
-                "A API externa rejeitou o pedido.",
+                exception.getMessage(),
                 request
         );
     }
 
     /**
-     * Trata erros HTTP 5xx recebidos da API externa.
+     * Trata erros 5xx representados pela excepção
+     * personalizada da nossa aplicação.
      *
-     * A nossa aplicação devolve 502 Bad Gateway,
-     * indicando uma falha no serviço externo.
-     *
-     * @param exception excepção lançada pelo RestClient.
+     * @param exception excepção lançada pelo PostService.
      * @param request pedido HTTP original recebido pela nossa API.
-     * @return resposta HTTP 502 com os detalhes do erro.
+     * @return resposta HTTP 502 para falhas do servidor externo.
      */
-    @ExceptionHandler(HttpServerErrorException.class)
+    @ExceptionHandler(ExternalApiServerException.class)
     public ResponseEntity<ErrorResponse> handleServerError(
-            HttpServerErrorException exception,
+            ExternalApiServerException exception,
             HttpServletRequest request) {
 
-        return buildErrorResponse(
-                HttpStatus.BAD_GATEWAY,
-                HttpStatus.BAD_GATEWAY.getReasonPhrase(),
-                "A API externa encontrou um problema ao processar o pedido.",
-                request
-        );
-    }
-
-    /**
-     * Trata falhas de comunicação com a API externa,
-     * como problemas de ligação ou indisponibilidade.
-     *
-     * @param exception excepção lançada pelo RestClient.
-     * @param request pedido HTTP original recebido pela nossa API.
-     * @return resposta HTTP 502 com os detalhes do erro.
-     */
-    @ExceptionHandler(ResourceAccessException.class)
-    public ResponseEntity<ErrorResponse> handleConnectionError(
-            ResourceAccessException exception,
-            HttpServletRequest request) {
-
-        return buildErrorResponse(
-                HttpStatus.BAD_GATEWAY,
-                HttpStatus.BAD_GATEWAY.getReasonPhrase(),
-                "Não foi possível estabelecer comunicação com a API externa.",
-                request
-        );
-    }
-
-    // NOVO MÉTODO: tratamento de erros internos (HTTP 500).
-    @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponse> handleUnexpectedError(
-            Exception exception,
-            HttpServletRequest request) {
-
+        // Regista o código HTTP original e os detalhes técnicos do erro.
         log.error(
-                "Erro inesperado ao processar o pedido {} {}",
+                "A API externa devolveu HTTP {} ao processar o pedido {} {}",
+                exception.getStatusCode(),
                 request.getMethod(),
                 request.getRequestURI(),
                 exception
         );
 
         return buildErrorResponse(
-                HttpStatus.INTERNAL_SERVER_ERROR,
-                HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase(),
-                "Ocorreu um erro interno ao processar o pedido.",
+                HttpStatus.BAD_GATEWAY,
+                HttpStatus.BAD_GATEWAY.getReasonPhrase(),
+                exception.getMessage(),
+                request
+        );
+    }
+
+
+    /**
+     * Trata falhas de comunicação representadas pela
+     * excepção personalizada da nossa aplicação.
+     *
+     * @param exception excepção lançada pelo PostService.
+     * @param request pedido HTTP original recebido pela nossa API.
+     * @return resposta HTTP 502 para falhas de comunicação.
+     */
+    @ExceptionHandler(ExternalApiConnectionException.class)
+    public ResponseEntity<ErrorResponse> handleConnectionError(
+            ExternalApiConnectionException exception,
+            HttpServletRequest request) {
+
+        // Regista a falha de comunicação e a sua causa técnica original.
+        log.error(
+                "Falha de comunicação com a API externa ao processar o pedido {} {}",
+                request.getMethod(),
+                request.getRequestURI(),
+                exception
+        );
+
+        return buildErrorResponse(
+                HttpStatus.BAD_GATEWAY,
+                HttpStatus.BAD_GATEWAY.getReasonPhrase(),
+                exception.getMessage(),
                 request
         );
     }
