@@ -1,9 +1,9 @@
 package com.marcelnota.mz.partner_api_integration.exception;
 
 import com.marcelnota.mz.partner_api_integration.dto.error.ErrorResponse;
-
 import jakarta.servlet.http.HttpServletRequest;
-
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -14,9 +14,6 @@ import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 
 import java.time.Instant;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Responsável pelo tratamento global de excepções
@@ -31,6 +28,28 @@ public class GlobalExceptionHandler {
     // Regista os erros internos para permitir a sua investigação.
     private static final Logger log =
             LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+
+    /**
+     * Trata a excepção personalizada quando uma publicação não é encontrada.
+     *
+     * @param exception excepção lançada pelo PostService.
+     * @param request pedido HTTP original recebido pela nossa API.
+     * @return resposta HTTP 404 com uma mensagem específica.
+     */
+    @ExceptionHandler(PostNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNotFound(
+            PostNotFoundException exception,
+            HttpServletRequest request) {
+
+        return buildErrorResponse(
+                HttpStatus.NOT_FOUND,
+                HttpStatus.NOT_FOUND.getReasonPhrase(),
+                exception.getMessage(),
+                request
+        );
+    }
+
 
     /**
      * Trata erros HTTP 4xx recebidos da API externa.

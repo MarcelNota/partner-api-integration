@@ -1,9 +1,11 @@
 package com.marcelnota.mz.partner_api_integration.service;
 
 import com.marcelnota.mz.partner_api_integration.dto.external.PostResponse;
-
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+
+import com.marcelnota.mz.partner_api_integration.exception.PostNotFoundException;
+import org.springframework.web.client.HttpClientErrorException;
 
 /**
  * Serviço responsável por comunicar com a API externa
@@ -39,10 +41,20 @@ public class PostService {
      */
     public PostResponse findPostById(Long postId) {
 
-        return restClient
-                .get()                         // Define o método HTTP GET.
-                .uri("/posts/{id}", postId)    // Define o recurso e o ID.
-                .retrieve()                    // Executa o pedido e obtém a resposta.
-                .body(PostResponse.class);    // Converte JSON em objecto Java.
+        try {
+            return restClient
+                    .get()
+                    .uri("/posts/{id}", postId)
+                    .retrieve()
+                    .body(PostResponse.class);
+
+        } catch (HttpClientErrorException.NotFound exception) {
+
+            // Converte o erro técnico do Spring numa excepção da nossa aplicação.
+            throw new PostNotFoundException(
+                    "A publicação solicitada não foi encontrada na API externa."
+            );
+        }
     }
+
 }
