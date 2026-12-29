@@ -17,6 +17,8 @@ import static org.mockito.Mockito.when;
 
 import com.marcelnota.mz.partner_api_integration.exception.ExternalApiServerException;
 
+import com.marcelnota.mz.partner_api_integration.exception.ExternalApiConnectionException;
+
 @ExtendWith(MockitoExtension.class)
 class PostServiceTest {
 
@@ -83,6 +85,28 @@ class PostServiceTest {
                 new ExternalApiServerException(
                         503,
                         "A API externa encontrou um problema ao processar o pedido.",
+                        null
+                );
+
+        // Configura o cliente simulado para lançar essa excepção.
+        when(jsonPlaceholderClient.findPostById(1L))
+                .thenThrow(externalException);
+
+        // Verifica se o serviço propaga exactamente a mesma excepção.
+        assertThatThrownBy(() -> postService.findPostById(1L))
+                .isSameAs(externalException);
+
+        // Confirma que o cliente foi chamado com o ID esperado.
+        verify(jsonPlaceholderClient).findPostById(1L);
+    }
+
+    @Test
+    void findPostById_whenExternalApiConnectionFails_shouldRethrowExternalApiConnectionException() {
+
+        // Prepara uma excepção que representa uma falha de comunicação.
+        ExternalApiConnectionException externalException =
+                new ExternalApiConnectionException(
+                        "Não foi possível estabelecer comunicação com a API externa.",
                         null
                 );
 
