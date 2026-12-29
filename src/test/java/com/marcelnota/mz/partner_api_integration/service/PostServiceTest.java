@@ -15,6 +15,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.marcelnota.mz.partner_api_integration.exception.ExternalApiServerException;
+
 @ExtendWith(MockitoExtension.class)
 class PostServiceTest {
 
@@ -66,6 +68,29 @@ class PostServiceTest {
                 .thenThrow(externalException);
 
         // Verifica se o serviço propaga a mesma excepção recebida.
+        assertThatThrownBy(() -> postService.findPostById(1L))
+                .isSameAs(externalException);
+
+        // Confirma que o cliente foi chamado com o ID esperado.
+        verify(jsonPlaceholderClient).findPostById(1L);
+    }
+
+    @Test
+    void findPostById_whenExternalApiReturns503_shouldRethrowExternalApiServerException() {
+
+        // Prepara uma excepção que representa uma resposta HTTP 503.
+        ExternalApiServerException externalException =
+                new ExternalApiServerException(
+                        503,
+                        "A API externa encontrou um problema ao processar o pedido.",
+                        null
+                );
+
+        // Configura o cliente simulado para lançar essa excepção.
+        when(jsonPlaceholderClient.findPostById(1L))
+                .thenThrow(externalException);
+
+        // Verifica se o serviço propaga exactamente a mesma excepção.
         assertThatThrownBy(() -> postService.findPostById(1L))
                 .isSameAs(externalException);
 
